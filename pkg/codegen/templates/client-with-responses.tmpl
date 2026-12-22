@@ -1,5 +1,18 @@
 var ErrBadStatusCode = errors.New("server returned with bad status code")
 
+// ErrBadContentType is returned for a successful response whose body is not JSON.
+var ErrBadContentType = errors.New("server returned with bad content type")
+
+// isJSONContentType reports whether contentType is application/json or a +json
+// media type. Parameters such as a charset are ignored.
+func isJSONContentType(contentType string) bool {
+	mediaType, _, err := mime.ParseMediaType(contentType)
+	if err != nil {
+		return false
+	}
+	return mediaType == "application/json" || strings.HasSuffix(mediaType, "+json")
+}
+
 // Client builds on BasicClientInterface to offer response payloads
 type Client struct {
     BasicRespClient BasicClientInterface
@@ -95,8 +108,8 @@ func (c *Client) {{if .HasBody}}p{{end}}{{$opid}}{{if .HasBody}}WithBody{{end}}(
 			Field("status", http.StatusText(statusCode)).Field("body", string(rsp.Body)).
 			Msg("status code failure").Err()
 	}
-	if cType := rsp.ContentType(); !strings.HasSuffix(cType, "json") {
-		return rsp, errs.Wrap(err).Field("contentType", cType).Msg("content type failure").Err()
+	if cType := rsp.ContentType(); len(rsp.Body) > 0 && !isJSONContentType(cType) {
+		return rsp, errs.Wrap(ErrBadContentType).Field("contentType", cType).Msg("content type failure").Err()
 	}
 
 	return rsp, nil
@@ -126,8 +139,8 @@ func (c *Client) {{$opid}}{{.Suffix}}(ctx context.Context{{genParamArgs $pathPar
 			Field("status", http.StatusText(statusCode)).Field("body", string(rsp.Body)).
 			Msg("status code failure").Err()
 	}
-	if cType := rsp.ContentType(); !strings.HasSuffix(cType, "json") {
-		return rsp, errs.Wrap(err).Field("contentType", cType).Msg("content type failure").Err()
+	if cType := rsp.ContentType(); len(rsp.Body) > 0 && !isJSONContentType(cType) {
+		return rsp, errs.Wrap(ErrBadContentType).Field("contentType", cType).Msg("content type failure").Err()
 	}
 
 	return rsp, nil
