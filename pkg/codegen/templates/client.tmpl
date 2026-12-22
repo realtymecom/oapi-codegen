@@ -1,3 +1,8 @@
+// ErrBadPathParam is returned for a string path parameter that is empty, "." or
+// "..": resolving the request URL would drop such a segment or step out of the
+// operation's path.
+var ErrBadPathParam = errors.New("bad path parameter")
+
 // RequestEditorFn  is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
 
@@ -157,6 +162,11 @@ func New{{$opid}}Request{{.Suffix}}(server string{{genParamArgs $pathParams}}{{i
 func New{{$opid}}Request{{if .HasBody}}WithBody{{end}}(server string{{genParamArgs $pathParams}}{{if $hasParams}}, params *{{$opid}}Params{{end}}{{if .HasBody}}, contentType string, body io.Reader{{end}}) (*http.Request, error) {
     var err error
 {{range $paramIdx, $param := .PathParams}}
+    {{if eq .TypeDef "string"}}
+    if {{.GoVariableName}} == "" || {{.GoVariableName}} == "." || {{.GoVariableName}} == ".." {
+        return nil, fmt.Errorf("{{.ParamName}}: %w", ErrBadPathParam)
+    }
+    {{end}}
     var pathParam{{$paramIdx}} string
     {{if .IsPassThrough}}
     pathParam{{$paramIdx}} = {{.GoVariableName}}
